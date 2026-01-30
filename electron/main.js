@@ -1,62 +1,53 @@
-const { app, BrowserWindow } = require("electron");
-const { spawn } = require("child_process");
-const WebSocket = require("ws");
-const path = require("path");
+const { app, BrowserWindow, ipcMain } = require("electron")
+const WebSocket = require("ws")
 
-let pythonProcess;
-let ws;
+let mainWindow
+let ws
 
 function createWindow() {
-  const win = new BrowserWindow({ width: 1200, height: 800 });
-  win.loadURL("index.html");
+  mainWindow = new BrowserWindow({
+    width: 800,
+    height: 600,
+    webPreferences: {
+      preload: __dirname + "/preload.js"
+    }
+  })
+  mainWindow.loadFile("index.html")
 }
 
-function startPython() {
-  pythonProcess = spawn("python", ["ipc_server.py"], {
-    cwd: __dirname
-  });
-
-  pythonProcess.stdout.on("data", d => console.log("[PY]", d.toString()));
-  pythonProcess.stderr.on("data", d => console.log("[PY ERR]", d.toString()));
-  pythonProcess.on("exit", code => console.log("Python exited:", code));
-
-  setTimeout(connectWS, 1200);
-}
-
-function connectWS() {
-  ws = new WebSocket("ws://127.0.0.1:8765");
+function connectPython() {
+  ws = new WebSocket("ws://127.0.0.1:8765")
 
   ws.on("open", () => {
-    console.log("Connected to Python");
-    ws.send("hi");
-  });
+    console.log("Connected to Python")
+    ws.send("hi")
+  })
 
-  ws.on("message", msg => console.log("From Python:", msg.toString()));
+  ws.on("message", msg => {
+    mainWindow.webContents.send("python-msg", msg.toString())
+  })
+
+  ws.on("close", () => {
+    console.log("Python disconnected — retrying...")
+    setTimeout(connectPython, 1000)
+  })
+
+  ws.on("error", () => {})
 }
 
 app.whenReady().then(() => {
-  startPython();
-  createWindow();
-});
+  createWindow()
+  connectPython()
+})
 
-app.on("before-quit", e => {
-  e.preventDefault();
-
-  console.log("Requesting Python shutdown...");
-
+app.on("before-quit", () => {
   if (ws && ws.readyState === 1) {
-    ws.send("shutdown");
+    ws.send("shutdown")
   }
+})
 
-  // Wait for python to exit before quitting Electron
-  pythonProcess.once("exit", () => {
-    console.log("Python fully closed");
-    app.exit();
-  });
-
-  // Safety kill if python hangs
-  setTimeout(() => {
-    try { pythonProcess.kill(); } catch {}
-    app.exit();
-  }, 3000);
-});
+ipcMain.on("to-python", (_, msg) => {
+  if (ws && ws.readyState === 1) {
+    ws.send(msg)
+  }
+})

@@ -96,8 +96,7 @@
 
 # asyncio.run(main())
 
-
-
+# ipc_server.py
 import asyncio
 import websockets
 import signal
@@ -107,51 +106,49 @@ HOST = "127.0.0.1"
 PORT = 8765
 
 shutdown_event = asyncio.Event()
-server = None
 
-# ------------------ WebSocket Handler ------------------
 
 async def handler(ws):
-    async for msg in ws:
-        print("Received:", msg)
+    print("Electron connected")
 
-        if msg.lower() == "hi":
-            await ws.send("Server says hi!")
+    try:
+        async for msg in ws:
+            msg = msg.strip().lower()
+            print("Received:", msg)
 
-        elif msg.lower() == "shutdown":
-            print("Shutdown requested")
-            await ws.send("OK")
-            shutdown_event.set()
+            if msg == "hi":
+                await ws.send("Server says hi!")
 
-# ------------------ Main ------------------
+            elif msg == "shutdown":
+                await ws.send("OK")
+                shutdown_event.set()
+
+    except websockets.exceptions.ConnectionClosed:
+        print("Electron disconnected")
+
 
 async def main():
-    global server
-
     try:
         server = await websockets.serve(handler, HOST, PORT)
     except OSError:
-        print("Port busy — exiting")
-        sys.exit(0)
+        print("Port busy — another server still running")
+        return
 
     print(f"Python IPC running on ws://{HOST}:{PORT}")
 
-    # Wait for shutdown
     await shutdown_event.wait()
 
     print("Closing WebSocket server...")
     server.close()
     await server.wait_closed()
-
     print("Python exiting cleanly")
     sys.exit(0)
 
-# ------------------ OS signal support ------------------
 
-def handle_exit(*_):
+def force_exit(*_):
     shutdown_event.set()
 
-signal.signal(signal.SIGINT, handle_exit)
-signal.signal(signal.SIGTERM, handle_exit)
+signal.signal(signal.SIGINT, force_exit)
+signal.signal(signal.SIGTERM, force_exit)
 
 asyncio.run(main())

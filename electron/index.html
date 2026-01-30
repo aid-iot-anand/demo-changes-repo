@@ -1,40 +1,32 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <title>Electron IPC Test</title>
-</head>
-<body>
-  <h1>Electron ↔ Python IPC Test</h1>
-  <input id="msgInput" type="text" placeholder="Type hi">
-  <button id="sendBtn">Send</button>
-  <div id="messages"></div>
+<html>
+<body style="font-family:sans-serif; padding:20px">
+  <h2>Python IPC Task</h2>
+
+  <div id="log" style="height:300px; border:1px solid #aaa; overflow:auto; padding:10px"></div>
+
+  <input id="input" placeholder="Type message..." style="width:80%">
+  <button onclick="send()">Send</button>
 
   <script>
-    const input = document.getElementById("msgInput");
-    const btn = document.getElementById("sendBtn");
-    const messages = document.getElementById("messages");
+    const log = document.getElementById("log")
+    const input = document.getElementById("input")
 
-    btn.addEventListener("click", () => {
-      const msg = input.value;
-      if (!msg) return;
+    function add(text) {
+      log.innerHTML += `<div>${text}</div>`
+      log.scrollTop = log.scrollHeight
+    }
 
-      // Send to Python server
-      window.ipc.send(msg);
+    function send() {
+      const msg = input.value
+      add("You: " + msg)
+      window.ipc.send(msg)
+      input.value = ""
+    }
 
-      // Show in UI
-      const div = document.createElement("div");
-      div.innerText = `You: ${msg}`;
-      messages.appendChild(div);
-      input.value = "";
-    });
-
-    // Receive messages from Python
     window.ipc.onMessage((msg) => {
-      const div = document.createElement("div");
-      div.innerText = `Python: ${msg}`;
-      messages.appendChild(div);
-    });
+      add("Python: " + msg)
+    })
   </script>
 </body>
 </html>

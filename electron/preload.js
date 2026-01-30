@@ -1,9 +1,6 @@
-
-
-
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer } = require("electron")
 
 contextBridge.exposeInMainWorld("ipc", {
-  send: (data) => ipcRenderer.send("to-python", data),
-  onMessage: (callback) => ipcRenderer.on("from-python", (event, msg) => callback(msg))
-});
+  send: (msg) => ipcRenderer.send("to-python", msg),
+  onMessage: (cb) => ipcRenderer.on("python-msg", (_, msg) => cb(msg))
+})
